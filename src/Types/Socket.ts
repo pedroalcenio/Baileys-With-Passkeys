@@ -5,6 +5,7 @@ import type { ILogger } from '../Utils/logger'
 import type { AuthenticationState, LIDMapping, SignalAuthState, TransactionCapabilityOptions } from './Auth'
 import type { GroupMetadata } from './GroupMetadata'
 import { type MediaConnInfo, type WAMessageKey } from './Message'
+import type { SignPasskeyAssertion } from './Passkey'
 import type { SignalRepositoryWithLIDStore } from './Signal'
 
 export type WAVersion = [number, number, number]
@@ -69,6 +70,15 @@ export type SocketConfig = {
 	maxMsgRetryCount: number
 	/** time to wait for the generation of the next QR in ms */
 	qrTimeout?: number
+	/**
+	 * Sign a WebAuthn passkey assertion for device linking. WhatsApp may require a passkey
+	 * when linking a companion device; Baileys cannot produce a WebAuthn assertion itself, so
+	 * provide this callback to relay the challenge to a real authenticator (e.g. the phone's
+	 * web.whatsapp.com browser, or a native WebAuthn signer) and return the assertion.
+	 * Without it, a passkey-gated link cannot complete. See the `'passkey.request'` and
+	 * `'passkey.verification-code'` events for observability.
+	 */
+	signPasskeyAssertion?: SignPasskeyAssertion
 	/** provide an auth state object to maintain the auth state */
 	auth: AuthenticationState
 	/** manage history processing with this control; by default will sync up everything */

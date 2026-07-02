@@ -14,12 +14,17 @@ import type {
 import type { Label } from './Label'
 import type { LabelAssociation } from './LabelAssociation'
 import type { MessageUpsertType, MessageUserReceiptUpdate, WAMessage, WAMessageKey, WAMessageUpdate } from './Message'
+import type { PasskeyRequestOptions } from './Passkey'
 import type { ConnectionState, NewChatMessageCapInfo } from './State'
 
 // TODO: refactor this mess
 export type BaileysEventMap = {
 	/** connection state has been updated -- WS closed, opened, connecting etc. */
 	'connection.update': Partial<ConnectionState>
+	/** the server requires a WebAuthn passkey assertion to link this device (supply it via `signPasskeyAssertion`) */
+	'passkey.request': PasskeyRequestOptions
+	/** the passkey-linking verification code -- compare it with the code shown on the primary device */
+	'passkey.verification-code': { code: string }
 	/** credentials updated -- some metadata, keys or something */
 	'creds.update': Partial<AuthenticationCreds>
 	/** set chats (history sync), everything is reverse chronologically sorted */

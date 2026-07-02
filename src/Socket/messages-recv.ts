@@ -87,6 +87,7 @@ import {
 } from '../WABinary'
 import { extractGroupMetadata } from './groups'
 import { makeMessagesSocket } from './messages-send'
+import { makePasskeyHandler } from './passkey'
 
 type MexGqlData = Record<string, unknown>
 
@@ -137,6 +138,16 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 		fetchAccountReachoutTimelock,
 		placeholderResendCache
 	} = sock
+
+	// passkey ("Shortcake") device-linking handshake — driven by the notifications below
+	const passkey = makePasskeyHandler({
+		query,
+		generateMessageTag: sock.generateMessageTag,
+		authState,
+		ev,
+		logger,
+		signPasskeyAssertion: config.signPasskeyAssertion
+	})
 
 	const getLIDForPN = signalRepository.lidMapping.getLIDForPN.bind(signalRepository.lidMapping)
 
@@ -1129,6 +1140,13 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 				break
 			case 'link_code_companion_reg':
 				const linkCodeCompanionReg = getBinaryNodeChild(node, 'link_code_companion_reg')
+				// Only the 'primary_hello' stage carries the primary ephemeral/identity keys. Other stages
+				// (e.g. 'refresh_code', a periodic pairing-code rotation ping) carry just a ref and would
+				// otherwise crash toRequiredBuffer below with "Invalid buffer", killing the link.
+				if (!getBinaryNodeChildBuffer(linkCodeCompanionReg, 'link_code_pairing_wrapped_primary_ephemeral_pub')) {
+					break
+				}
+
 				const ref = toRequiredBuffer(getBinaryNodeChildBuffer(linkCodeCompanionReg, 'link_code_pairing_ref'))
 				const primaryIdentityPublicKey = toRequiredBuffer(
 					getBinaryNodeChildBuffer(linkCodeCompanionReg, 'primary_identity_pub')
@@ -1195,6 +1213,12 @@ export const makeMessagesRecvSocket = (config: SocketConfig) => {
 				})
 				authState.creds.registered = true
 				ev.emit('creds.update', authState.creds)
+				break
+			case 'passkey_prologue_request':
+				await passkey.onPrologueRequest(node)
+				break
+			case 'crsc_continuation':
+				await passkey.onCrscContinuation(node)
 				break
 			case 'privacy_token':
 				await handlePrivacyTokenNotification(node)
